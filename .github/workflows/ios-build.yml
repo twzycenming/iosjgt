@@ -1,0 +1,39 @@
+name: Build C++ for iOS
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Compile C++ for iOS
+        run: |
+          mkdir -p build
+
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+
+          xcrun --sdk iphoneos clang++ \
+            -std=c++17 \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=15.0 \
+            main.cpp \
+            -o build/iosjgt
+
+      - name: Check binary
+        run: file build/iosjgt
+
+      - name: Upload compiled binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: iosjgt-ios-arm64
+          path: build/iosjgt
