@@ -1,7 +1,9 @@
-name: Build C++ for iOS
+name: Build IOSJGT IPA
 
 on:
   push:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -9,31 +11,45 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Compile C++ for iOS
+      - name: Install XcodeGen
         run: |
-          mkdir -p build
+          brew install xcodegen
 
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate --spec project.yml
 
-          xcrun --sdk iphoneos clang++ \
-            -std=c++17 \
-            -arch arm64 \
-            -isysroot "$SDK" \
-            -miphoneos-version-min=15.0 \
-            main.cpp \
-            -o build/iosjgt
+      - name: Build iOS App
+        run: |
+          xcodebuild \
+            -project IOSJGT.xcodeproj \
+            -scheme IOSJGT \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
 
-      - name: Check binary
-        run: file build/iosjgt
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
 
-      - name: Upload compiled binary
+          cp -R \
+            build/Build/Products/Release-iphoneos/IOSJGT.app \
+            Payload/
+
+          zip -r IOSJGT-unsigned.ipa Payload
+
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: iosjgt-ios-arm64
-          path: build/iosjgt
+          name: IOSJGT-unsigned-IPA
+          path: IOSJGT-unsigned.ipa
+          if-no-files-found: error
